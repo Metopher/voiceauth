@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Metopher/voice_proj/generate"><img alt="Use this template" src="https://img.shields.io/badge/Use_this_template-15171b?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/Metopher/voiceauth/generate"><img alt="Use this template" src="https://img.shields.io/badge/Use_this_template-15171b?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@
 
 ## Quick start
 
-1. Click **[Use this template](https://github.com/Metopher/voice_proj/generate)** (or clone this repo).
+1. Click **[Use this template](https://github.com/Metopher/voiceauth/generate)** (or clone this repo).
 2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 3. Run:
 
