@@ -6,8 +6,14 @@ the data lives in MongoDB, Postgres, MySQL or SQLite.
 
 User ids are always strings, whatever the database uses internally.
 A user is returned as a dict:
-    {"id", "username", "email", "password_hash", "voice_enrolled"}
+    {"id", "username", "email", "password_hash"}
+A user is enrolled when they have a voiceprint (get_voiceprint is not None).
 """
+from datetime import datetime, timezone
+
+
+def now():
+    return datetime.now(timezone.utc)
 
 
 class DuplicateUserError(Exception):
@@ -29,8 +35,8 @@ class Store:
     def find_user_by_id(self, user_id):
         raise NotImplementedError
 
-    def save_voiceprint(self, user_id, embedding, sample_count):
-        """Store (or replace) the user's voiceprint and mark them as enrolled."""
+    def save_voiceprint(self, user_id, embedding, sample_count, model):
+        """Store (or replace) the user's voiceprint."""
         raise NotImplementedError
 
     def get_voiceprint(self, user_id):

@@ -1,25 +1,22 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import VoiceRecorder from "../components/VoiceRecorder";
-import { register, enrollVoice } from "../services/api";
-
-const PROMPTS = [
-  "The quick brown fox jumps over the lazy dog near the quiet river, while seven bright lanterns glow beside the old wooden bridge.",
-  "My voice is my password, so please verify me. Every morning I walk to the market, buy fresh fruit, and watch the sun rise over the hills.",
-  "Clear skies and gentle winds make a perfect afternoon for reading a good book, drinking warm tea, and talking with old friends.",
-];
+import { register, enrollVoice, errorMessage } from "../services/api";
+import { PHRASES as PROMPTS } from "../phrases";
 
 export default function SignUp() {
   const navigate = useNavigate();
-  const [stage, setStage] = useState<1 | 2>(1);
+  // Sign-in sends users who never finished enrolling here with a fresh enroll token.
+  const resumeToken: string = useLocation().state?.enrollToken ?? "";
+  const [stage, setStage] = useState<1 | 2>(resumeToken ? 2 : 1);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [enrollToken, setEnrollToken] = useState("");
+  const [enrollToken, setEnrollToken] = useState(resumeToken);
   const [samples, setSamples] = useState<Blob[]>([]);
   const [uploading, setUploading] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -37,7 +34,7 @@ export default function SignUp() {
       setEnrollToken(data.enroll_token);
       setStage(2);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -57,10 +54,7 @@ export default function SignUp() {
       setFinished(true);
       setTimeout(() => navigate("/signin"), 1500);
     } catch (err) {
-      setError(
-        (err instanceof Error ? err.message : "Upload failed.") +
-          " Please record all samples again."
-      );
+      setError(errorMessage(err, "Upload failed.") + " Please record all samples again.");
       setSamples([]); // start over so the user can retry
     } finally {
       setUploading(false);
@@ -126,7 +120,7 @@ export default function SignUp() {
 
           {uploading && <p className="status"><span className="spinner" /> Building your voiceprint…</p>}
           {finished && <p className="status">Voice saved. Taking you to sign in…</p>}
-          {error && <p className="error" style={{ marginTop: "1rem" }}>{error}</p>}
+          {error && <p className="error spaced">{error}</p>}
         </>
       )}
     </AuthLayout>

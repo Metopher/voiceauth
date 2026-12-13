@@ -1,13 +1,8 @@
-from datetime import datetime, timezone
 from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError
-from storage.base import DuplicateUserError, Store
-
-
-def now():
-    return datetime.now(timezone.utc)
+from storage.base import DuplicateUserError, Store, now
 
 
 class MongoStore(Store):
@@ -35,7 +30,6 @@ class MongoStore(Store):
             "username": doc["username"],
             "email": doc["email"],
             "password_hash": doc["password_hash"],
-            "voice_enrolled": doc.get("voice_enrolled", False),
         }
 
     def create_user(self, username, email, password_hash):
@@ -44,7 +38,6 @@ class MongoStore(Store):
                 "username": username,
                 "email": email,
                 "password_hash": password_hash,
-                "voice_enrolled": False,
                 "created_at": now(),
             })
         except DuplicateKeyError:
@@ -60,15 +53,14 @@ class MongoStore(Store):
         except InvalidId:
             return None
 
-    def save_voiceprint(self, user_id, embedding, sample_count):
+    def save_voiceprint(self, user_id, embedding, sample_count, model):
         oid = ObjectId(user_id)
         self.voiceprints.update_one(
             {"user_id": oid},
             {"$set": {"user_id": oid, "embedding": embedding, "sample_count": sample_count,
-                      "model": "resemblyzer", "updated_at": now()}},
+                      "model": model, "updated_at": now()}},
             upsert=True,
         )
-        self.users.update_one({"_id": oid}, {"$set": {"voice_enrolled": True}})
 
     def get_voiceprint(self, user_id):
         doc = self.voiceprints.find_one({"user_id": ObjectId(user_id)})

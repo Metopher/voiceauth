@@ -17,6 +17,10 @@ export default function LevelMeter({ stream }: Props) {
     canvas.height = canvas.clientHeight * ratio;
 
     const history: number[] = new Array(BARS).fill(0);
+    // Colours come from the CSS tokens in styles.css, so a theme change reaches the meter.
+    const css = getComputedStyle(canvas);
+    const token = (name: string) => css.getPropertyValue(name).trim();
+    const [idle, ink, accent] = [token("--line"), token("--ink"), token("--accent")];
 
     function draw(activeColor: string) {
       ctx.clearRect(0, 0, canvas!.width, canvas!.height);
@@ -24,7 +28,7 @@ export default function LevelMeter({ stream }: Props) {
       const barWidth = (canvas!.width - gap * (BARS - 1)) / BARS;
       history.forEach((level, i) => {
         const h = Math.max(3 * ratio, level * canvas!.height);
-        ctx.fillStyle = level > 0.02 ? activeColor : "#dedad1";
+        ctx.fillStyle = level > 0.02 ? activeColor : idle;
         ctx.beginPath();
         ctx.roundRect(i * (barWidth + gap), (canvas!.height - h) / 2, barWidth, h, barWidth / 2);
         ctx.fill();
@@ -32,7 +36,7 @@ export default function LevelMeter({ stream }: Props) {
     }
 
     if (!stream) {
-      draw("#15171b");
+      draw(ink);
       return;
     }
 
@@ -52,7 +56,7 @@ export default function LevelMeter({ stream }: Props) {
       const level = Math.min(1, Math.sqrt(sum / samples.length) * 4);
       history.shift();
       history.push(level);
-      draw("#e4572e");
+      draw(accent);
       frame = requestAnimationFrame(tick);
     }
     tick();

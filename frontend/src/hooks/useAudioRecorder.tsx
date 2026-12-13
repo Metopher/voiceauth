@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 
 type RecorderStatus = "idle" | "recording" | "stopped";
 
@@ -64,6 +64,14 @@ export function useAudioRecorder() {
     if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
     }
+  }, []);
+
+  // Leaving the page mid-recording must still release the microphone.
+  useEffect(() => () => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder) recorder.onstop = null;
+    if (recorder?.state === "recording") recorder.stop();
+    streamRef.current?.getTracks().forEach((t) => t.stop());
   }, []);
 
   const reset = useCallback(() => {

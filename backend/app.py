@@ -5,6 +5,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import config
 from extensions import limiter
 from storage import store
+from routes.auth import auth_bp
 
 
 def wait_for_database(attempts=30):
@@ -22,11 +23,6 @@ def wait_for_database(attempts=30):
 
 wait_for_database()
 
-# Imported after the database is ready: the routes load the voice model and the token secret.
-from routes.auth import auth_bp  # noqa: E402
-from routes.voice import voice_bp  # noqa: E402
-from routes.session import session_bp  # noqa: E402
-
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20 MB of audio per request
 if config.TRUST_PROXY:
@@ -35,8 +31,6 @@ CORS(app, origins=config.ALLOWED_ORIGINS)
 limiter.init_app(app)
 
 app.register_blueprint(auth_bp)
-app.register_blueprint(voice_bp)
-app.register_blueprint(session_bp)
 
 
 @app.route("/api/health", methods=["GET"])

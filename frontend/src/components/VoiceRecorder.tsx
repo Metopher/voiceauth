@@ -26,16 +26,13 @@ export default function VoiceRecorder({
   useEffect(() => {
     if (status !== "recording") return;
     setSeconds(0);
-    const id = setInterval(() => {
-      setSeconds((s) => {
-        if (s + 1 >= maxSeconds) {
-          stopRecording();
-        }
-        return s + 1;
-      });
-    }, 1000);
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(id);
-  }, [status, maxSeconds, stopRecording]);
+  }, [status]);
+
+  useEffect(() => {
+    if (status === "recording" && seconds >= maxSeconds) stopRecording();
+  }, [status, seconds, maxSeconds, stopRecording]);
 
   // create a playback URL for the recorded blob, and clean it up
   useEffect(() => {

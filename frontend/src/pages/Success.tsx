@@ -1,21 +1,9 @@
-import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
-import { getMe } from "../services/api";
+import type { User } from "../services/api";
 
-type User = { id: string; username: string; email: string };
-
-export default function Success() {
+export default function Success({ user }: { user: User }) {
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    const token = sessionStorage.getItem("session_token");
-    if (!token) return;
-    getMe(token)
-      .then(setUser)
-      .catch(() => navigate("/signin"));
-  }, [navigate]);
 
   const handleSignOut = () => {
     sessionStorage.removeItem("session_token");
@@ -32,16 +20,14 @@ export default function Success() {
       ]}
     >
       <span className="badge">● Both checks passed</span>
-      <h1>{user ? `Signed in as ${user.username}` : "Signed in"}</h1>
+      <h1>Signed in as {user.username}</h1>
 
-      {user && (
-        <dl className="details">
-          <div><dt>Username</dt><dd>{user.username}</dd></div>
-          <div><dt>Email</dt><dd>{user.email}</dd></div>
-          <div><dt>User ID</dt><dd>{user.id}</dd></div>
-          <div><dt>Verified by</dt><dd>Password and voice</dd></div>
-        </dl>
-      )}
+      <dl className="details">
+        <div><dt>Username</dt><dd>{user.username}</dd></div>
+        <div><dt>Email</dt><dd>{user.email}</dd></div>
+        <div><dt>User ID</dt><dd>{user.id}</dd></div>
+        <div><dt>Verified by</dt><dd>Password and voice</dd></div>
+      </dl>
 
       <button className="btn btn-ghost" onClick={handleSignOut}>Sign out</button>
     </AuthLayout>

@@ -3,13 +3,8 @@ import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import VoiceRecorder from "../components/VoiceRecorder";
-import { login, verifyVoice } from "../services/api";
-
-const PHRASES = [
-  "The quick brown fox jumps over the lazy dog near the quiet river, while seven bright lanterns glow beside the old wooden bridge.",
-  "My voice is my password, so please verify me. Every morning I walk to the market, buy fresh fruit, and watch the sun rise over the hills.",
-  "Clear skies and gentle winds make a perfect afternoon for reading a good book, drinking warm tea, and talking with old friends.",
-];
+import { ApiError, errorMessage, login, verifyVoice } from "../services/api";
+import { PHRASES } from "../phrases";
 
 export default function SignIn() {
   const navigate = useNavigate();
@@ -34,14 +29,15 @@ export default function SignIn() {
     setLoading(true);
     try {
       const data = await login(email, password);
-      if (!data.voice_enrolled) {
-        setError("No voice is enrolled for this account. Please sign up again.");
+      if ("enroll_token" in data) {
+        // sign-up was never finished: record the voice samples now
+        navigate("/signup", { state: { enrollToken: data.enroll_token } });
         return;
       }
       setPendingToken(data.pending_token);
       setStage(2);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -55,14 +51,13 @@ export default function SignIn() {
       sessionStorage.setItem("session_token", data.session_token);
       navigate("/success");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Verification failed.";
-      if (message.includes("expired")) {
+      if (err instanceof ApiError && err.status === 401) {
         // pending token only lasts 5 minutes: go back to the password step
         setStage(1);
         setPendingToken("");
         setError("Your login expired. Please sign in again.");
       } else {
-        setError(message + " Try again.");
+        setError(errorMessage(err, "Verification failed.") + " Try again.");
       }
     } finally {
       setVerifying(false);
@@ -111,12 +106,11 @@ export default function SignIn() {
 
           {!verifying && <VoiceRecorder onSubmit={handleVoice} submitLabel="Verify my voice" maxSeconds={20} />}
           {verifying && <p className="status"><span className="spinner" /> Comparing with your voiceprint…</p>}
-          {error && <p className="error" style={{ marginTop: "1rem" }}>{error}</p>}
+          {error && <p className="error spaced">{error}</p>}
 
           <button
             type="button"
             className="btn-text"
-            style={{ marginTop: "1.5rem" }}
             onClick={() => {
               setStage(1);
               setError("");

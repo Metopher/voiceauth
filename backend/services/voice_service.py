@@ -1,23 +1,18 @@
-import os
 import numpy as np
 from resemblyzer import VoiceEncoder, preprocess_wav
-from utils.audio import convert_to_wav
+from utils.audio import SAMPLE_RATE, decode_audio
 
 # load the model once when the server starts, not on every request
 encoder = VoiceEncoder()
 
-SAMPLE_RATE = 16000
+MODEL_NAME = "resemblyzer"  # saved with each voiceprint
 MIN_SPEECH_SECONDS = 1.5
 
 
 def embed_from_bytes(audio_bytes: bytes) -> np.ndarray:
     """Raw uploaded audio -> 256-number voice embedding."""
-    wav_path = convert_to_wav(audio_bytes)
-    try:
-        # trims silence and normalizes volume
-        wav = preprocess_wav(wav_path)
-    finally:
-        os.remove(wav_path)
+    # trims silence and normalizes volume (decode_audio already gives the model's 16 kHz)
+    wav = preprocess_wav(decode_audio(audio_bytes))
 
     if len(wav) / SAMPLE_RATE < MIN_SPEECH_SECONDS:
         raise ValueError("Not enough speech detected. Speak clearly for a few seconds.")

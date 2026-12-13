@@ -13,9 +13,7 @@ export default function App() {
       <Route
         path="/success"
         element={
-          <ProtectedRoute>
-            <Success />
-          </ProtectedRoute>
+          <ProtectedRoute>{(user) => <Success user={user} />}</ProtectedRoute>
         }
       />
     </Routes>

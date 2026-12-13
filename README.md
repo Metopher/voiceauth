@@ -75,6 +75,8 @@ That's it. The database is created automatically, and a secret key for login tok
 
 `DATABASE_URL` decides which storage code runs: `mongodb://` and `mongodb+srv://` use `backend/storage/mongo_store.py`; `postgresql://`, `mysql://` and `sqlite:///` use `backend/storage/sql_store.py` (SQLAlchemy). Tables and indexes are created on start.
 
+The bundled databases use the password `voiceauth`. That is safe only because they publish no ports, so nothing outside Docker can reach them; change it before exposing one.
+
 **Your app can keep its own database.** This service stores only its own data (users, voiceprints, login attempts). Your app links its data to the user `id` that `/api/auth/me` returns, whatever database your app uses.
 
 ## Settings
@@ -99,7 +101,7 @@ Copy `.env.example` to `.env` to change anything. Every setting is optional.
 
 ## How it works
 
-**Enrollment.** The browser records 3 samples. The backend converts each one to 16 kHz mono WAV with ffmpeg, trims silence, and turns it into a 256-number embedding with [Resemblyzer](https://github.com/resemble-ai/Resemblyzer). The three embeddings are averaged into one voiceprint and saved. The raw audio is deleted right after processing.
+**Enrollment.** The browser records 3 samples. The backend converts each one to 16 kHz mono audio with ffmpeg, trims silence, and turns it into a 256-number embedding with [Resemblyzer](https://github.com/resemble-ai/Resemblyzer). The three embeddings are averaged into one voiceprint and saved. The raw audio is deleted right after processing.
 
 **Verification.** The login recording is turned into an embedding the same way and compared with the stored voiceprint using cosine similarity. At or above the threshold, the login succeeds.
 
@@ -107,7 +109,7 @@ Copy `.env.example` to `.env` to change anything. Every setting is optional.
 
 | Token | Lifetime | Issued by | Accepted by |
 |---|---|---|---|
-| `enroll` | 15 min | `/register` | `/enroll-voice` |
+| `enroll` | 15 min | `/register`, or `/login` if no voice is enrolled yet | `/enroll-voice` |
 | `pending` | 5 min | `/login` (password correct) | `/verify-voice` |
 | `session` | 60 min | `/verify-voice` (voice matched) | `/me` |
 
@@ -118,8 +120,8 @@ Copy `.env.example` to `.env` to change anything. Every setting is optional.
 | GET | `/api/health` | nothing | Health check |
 | POST | `/api/auth/register` | nothing | Create a user, return an enroll token |
 | POST | `/api/auth/enroll-voice` | enroll token | Save the voiceprint from 3+ samples (`samples` form field) |
-| POST | `/api/auth/login` | nothing | Check the password, return a pending token |
-| POST | `/api/auth/verify-voice` | pending token | Compare the voice (`sample` form field), return a session token |
+| POST | `/api/auth/login` | nothing | Check the password, return a pending token (or an enroll token if sign-up was never finished) |
+| POST | `/api/auth/verify-voice` | pending token | Compare the voice (`sample` form field), return a session token. 403 if the voice doesn't match |
 | GET | `/api/auth/me` | session token | The signed-in user: `id`, `username`, `email` |
 
 ## Project structure
@@ -131,9 +133,9 @@ backend/
   app.py                     Flask app, waits for the database, rate limits
   config.py                  every setting, read from environment variables
   storage/                   database code: base.py (the interface), mongo_store.py, sql_store.py
-  routes/                    auth.py (register, enroll, login), voice.py (verify), session.py (me)
+  routes/auth.py             every endpoint: register, enroll, login, verify, me
   services/voice_service.py  embeddings, averaging, similarity
-  utils/                     tokens.py (JWT), audio.py (ffmpeg)
+  utils/                     tokens.py (JWT, @requires_token), audio.py (ffmpeg)
   threshold_test.py          tool for choosing the voice threshold
 frontend/
   src/pages/                 SignUp, SignIn, Success

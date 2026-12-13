@@ -2,11 +2,10 @@
 One storage backend for every SQL database, using SQLAlchemy Core.
 Works with PostgreSQL, MySQL and SQLite: SQLAlchemy writes the right SQL for each.
 """
-from datetime import datetime, timezone
 from sqlalchemy import (JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, MetaData,
-                        String, Table, create_engine, insert, select, update)
+                        String, Table, create_engine, insert, inspect, select, text)
 from sqlalchemy.exc import IntegrityError
-from storage.base import DuplicateUserError, Store
+from storage.base import DuplicateUserError, Store, now
 
 metadata = MetaData()
 
@@ -16,7 +15,6 @@ users = Table(
     Column("username", String(100), unique=True, nullable=False),
     Column("email", String(255), unique=True, nullable=False),
     Column("password_hash", String(255), nullable=False),
-    Column("voice_enrolled", Boolean, nullable=False, default=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
 
@@ -47,10 +45,6 @@ settings = Table(
 )
 
 
-def now():
-    return datetime.now(timezone.utc)
-
-
 def normalize_url(url):
     """Let people write plain postgres:// or mysql:// URLs; pick the installed drivers."""
     for short, full in (("postgres://", "postgresql+psycopg://"),
@@ -74,6 +68,10 @@ class SqlStore(Store):
 
     def init(self):
         metadata.create_all(self.engine)  # creates missing tables only
+        # Older versions kept a voice_enrolled column; it is NOT NULL, so new inserts would fail.
+        if "voice_enrolled" in {c["name"] for c in inspect(self.engine).get_columns("users")}:
+            with self.engine.begin() as conn:
+                conn.execute(text("ALTER TABLE users DROP COLUMN voice_enrolled"))
 
     def _user(self, row):
         if not row:
@@ -83,15 +81,13 @@ class SqlStore(Store):
             "username": row.username,
             "email": row.email,
             "password_hash": row.password_hash,
-            "voice_enrolled": bool(row.voice_enrolled),
         }
 
     def create_user(self, username, email, password_hash):
         try:
             with self.engine.begin() as conn:
                 result = conn.execute(insert(users).values(
-                    username=username, email=email, password_hash=password_hash,
-                    voice_enrolled=False, created_at=now()))
+                    username=username, email=email, password_hash=password_hash, created_at=now()))
                 return str(result.inserted_primary_key[0])
         except IntegrityError:
             raise DuplicateUserError()
@@ -107,14 +103,13 @@ class SqlStore(Store):
         with self.engine.connect() as conn:
             return self._user(conn.execute(select(users).where(users.c.id == uid)).first())
 
-    def save_voiceprint(self, user_id, embedding, sample_count):
+    def save_voiceprint(self, user_id, embedding, sample_count, model):
         uid = int(user_id)
-        values = dict(embedding=embedding, sample_count=sample_count, model="resemblyzer", updated_at=now())
+        values = dict(embedding=embedding, sample_count=sample_count, model=model, updated_at=now())
         with self.engine.begin() as conn:
             # Replace any old voiceprint: delete then insert works the same on every database.
             conn.execute(voiceprints.delete().where(voiceprints.c.user_id == uid))
             conn.execute(insert(voiceprints).values(user_id=uid, **values))
-            conn.execute(update(users).where(users.c.id == uid).values(voice_enrolled=True))
 
     def get_voiceprint(self, user_id):
         with self.engine.connect() as conn:
